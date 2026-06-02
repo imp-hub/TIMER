@@ -177,9 +177,14 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .action-stack {
+      display: grid;
+      gap: 14px;
+    }
+
     .controls {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -191,6 +196,7 @@
       color: var(--ink);
       cursor: pointer;
       font-weight: 800;
+      padding: 10px 14px;
       transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
     }
 
@@ -219,7 +225,7 @@
 
     .progress-grid {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
     }
 
@@ -347,6 +353,10 @@
         min-height: auto;
       }
 
+      .settings-panel {
+        box-shadow: 0 12px 34px rgba(47, 43, 38, 0.11);
+      }
+
       .progress-grid {
         grid-template-columns: repeat(3, 1fr);
       }
@@ -362,8 +372,48 @@
         font-size: 0.96rem;
       }
 
+      h1 {
+        font-size: 2.45rem;
+      }
+
+      .timer-panel {
+        padding: 16px;
+        gap: 18px;
+      }
+
+      .exercise-name {
+        margin-top: 12px;
+        font-size: clamp(2rem, 12vw, 3.6rem);
+      }
+
+      .clock {
+        width: min(310px, 82vw);
+      }
+
+      .time {
+        width: calc(100% - 42px);
+      }
+
+      .status-line {
+        text-align: center;
+      }
+
       .controls {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+      }
+
+      .btn {
+        min-height: 44px;
+        padding: 8px 10px;
+      }
+
+      .progress-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .progress-item {
+        min-height: 50px;
       }
 
       .field-grid {
@@ -404,7 +454,7 @@
           <div class="status-line" id="statusLine">Exercise 1 of 6 · Rep 1 of 10</div>
         </div>
 
-        <div>
+        <div class="action-stack">
           <div class="controls">
             <button class="btn primary" id="startPause" type="button">Start</button>
             <button class="btn" id="skipStep" type="button">Skip</button>
@@ -533,9 +583,15 @@
 
     function tick(now) {
       if (!state.running) return;
+      const previousSecond = Math.ceil(Math.max(0, state.remaining));
       const elapsed = (now - state.lastTick) / 1000;
       state.lastTick = now;
       state.remaining -= elapsed;
+      const currentSecond = Math.ceil(Math.max(0, state.remaining));
+
+      if (currentSecond !== previousSecond && currentSecond > 0) {
+        tickSound();
+      }
 
       if (state.remaining <= 0) {
         beep(state.phase === "hold" ? 740 : 520);
@@ -705,6 +761,41 @@
       oscillator.stop(audioContext.currentTime + 0.2);
     }
 
+    function tickSound() {
+      if (!audioContext) return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      oscillator.frequency.value = 950;
+      oscillator.type = "square";
+      gain.gain.setValueAtTime(0.001, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.045, audioContext.currentTime + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.055);
+
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.06);
+    }
+
+    function syncSettingsPanelForViewport() {
+      const isMobile = window.matchMedia("(max-width: 880px)").matches;
+      if (isMobile) {
+        els.settingsPanel.classList.add("hidden");
+        els.toggleSettings.textContent = "Settings";
+        els.toggleSettings.setAttribute("aria-expanded", "false");
+      } else {
+        els.settingsPanel.classList.remove("hidden");
+        els.toggleSettings.textContent = "Hide Settings";
+        els.toggleSettings.setAttribute("aria-expanded", "true");
+      }
+    }
+
+    function toggleSettingsPanel() {
+      const isHidden = els.settingsPanel.classList.toggle("hidden");
+      els.toggleSettings.textContent = isHidden ? "Settings" : "Close Settings";
+      els.toggleSettings.setAttribute("aria-expanded", String(!isHidden));
+    }
+
     els.startPause.addEventListener("click", () => {
       state.running ? stopTimer() : startTimer();
       render();
@@ -719,12 +810,12 @@
     els.restart.addEventListener("click", resetSession);
     els.saveSettings.addEventListener("click", saveSettings);
     els.resetAll.addEventListener("click", resetDefaults);
-    els.toggleSettings.addEventListener("click", () => {
-      els.settingsPanel.classList.toggle("hidden");
-    });
+    els.toggleSettings.addEventListener("click", toggleSettingsPanel);
+    window.addEventListener("resize", syncSettingsPanelForViewport);
 
     syncPhaseTime();
     renderSettings();
+    syncSettingsPanelForViewport();
     render();
   </script>
 </body>
