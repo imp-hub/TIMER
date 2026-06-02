@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Physio Timer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f4ef;
+      --panel: #fffdf9;
+      --ink: #23211f;
+      --muted: #69645e;
+      --line: #ded7cd;
+      --accent: #2e7d74;
+      --accent-dark: #1f5d56;
+      --warm: #d77a3d;
+      --rest: #5569a8;
+      --danger: #b94c4c;
+      --shadow: 0 18px 50px rgba(47, 43, 38, 0.13);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        linear-gradient(135deg, rgba(46, 125, 116, 0.12), transparent 34%),
+        linear-gradient(225deg, rgba(215, 122, 61, 0.16), transparent 38%),
+        var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1160px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 22px 0 36px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 4.2rem);
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      max-width: 620px;
+      font-size: 1.02rem;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .timer-panel,
+    .settings-panel {
+      background: rgba(255, 253, 249, 0.88);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      border-radius: 8px;
+    }
+
+    .timer-panel {
+      min-height: 610px;
+      padding: clamp(18px, 4vw, 34px);
+      display: grid;
+      align-content: space-between;
+      gap: 24px;
+    }
+
+    .stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.78rem;
+    }
+
+    .stage-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    body.resting .stage-dot {
+      background: var(--rest);
+    }
+
+    .exercise-name {
+      margin: 18px 0 6px;
+      font-size: clamp(2rem, 7vw, 5.6rem);
+      line-height: 0.96;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .step-text {
+      min-height: 34px;
+      color: var(--muted);
+      font-size: clamp(1rem, 2.4vw, 1.28rem);
+    }
+
+    .clock-wrap {
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+    }
+
+    .clock {
+      width: min(390px, 80vw);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background:
+        conic-gradient(var(--accent) calc(var(--progress, 0) * 1%), #e8e2d9 0),
+        var(--panel);
+      box-shadow: inset 0 0 0 16px rgba(255, 253, 249, 0.92), 0 18px 44px rgba(35, 33, 31, 0.14);
+    }
+
+    body.resting .clock {
+      background:
+        conic-gradient(var(--rest) calc(var(--progress, 0) * 1%), #e8e2d9 0),
+        var(--panel);
+    }
+
+    .time {
+      width: calc(100% - 52px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--panel);
+      font-size: clamp(4.6rem, 16vw, 8rem);
+      font-weight: 850;
+      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-line {
+      color: var(--muted);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 800;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: #c9beb0;
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn.warning {
+      color: var(--danger);
+    }
+
+    .progress-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .progress-item {
+      min-height: 54px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: rgba(255, 253, 249, 0.7);
+      display: grid;
+      align-content: center;
+      gap: 3px;
+    }
+
+    .progress-item strong {
+      font-size: 0.75rem;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .progress-item span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-item.current {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .progress-item.done {
+      background: rgba(46, 125, 116, 0.13);
+      border-color: rgba(46, 125, 116, 0.35);
+    }
+
+    .settings-panel {
+      padding: 16px;
+    }
+
+    .settings-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .settings-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .exercise-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .exercise-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.48);
+      display: grid;
+      gap: 10px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1.5fr repeat(3, minmax(70px, 0.7fr));
+      gap: 8px;
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    input {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--ink);
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(46, 125, 116, 0.13);
+    }
+
+    .tiny {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.4;
+      margin: 10px 0 0;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 880px) {
+      header,
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .top-actions {
+        justify-content: stretch;
+      }
+
+      .top-actions .btn {
+        flex: 1;
+      }
+
+      .timer-panel {
+        min-height: auto;
+      }
+
+      .progress-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 620px) {
+      .app {
+        width: min(100% - 18px, 1160px);
+        padding-top: 12px;
+      }
+
+      .subtitle {
+        font-size: 0.96rem;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .field-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .field-grid label:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>Physio Timer</h1>
+        <p class="subtitle">Six exercises, ten careful reps each. Adjust the seconds any time, then press start and follow the big timer.</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="toggleSettings" type="button">Settings</button>
+        <button class="btn warning" id="resetAll" type="button">Reset</button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <div class="timer-panel" aria-live="polite">
+        <div>
+          <div class="stage"><span class="stage-dot"></span><span id="stageLabel">Ready</span></div>
+          <h2 class="exercise-name" id="exerciseName">Exercise 1</h2>
+          <div class="step-text" id="stepText">Press start when she is ready.</div>
+        </div>
+
+        <div class="clock-wrap">
+          <div class="clock" id="clock">
+            <div class="time" id="timeLeft">10</div>
+          </div>
+          <div class="status-line" id="statusLine">Exercise 1 of 6 · Rep 1 of 10</div>
+        </div>
+
+        <div>
+          <div class="controls">
+            <button class="btn primary" id="startPause" type="button">Start</button>
+            <button class="btn" id="skipStep" type="button">Skip</button>
+            <button class="btn" id="restart" type="button">Restart</button>
+          </div>
+          <div class="progress-grid" id="progressGrid" aria-label="Exercise progress"></div>
+        </div>
+      </div>
+
+      <aside class="settings-panel" id="settingsPanel">
+        <div class="settings-head">
+          <h2>Exercise Settings</h2>
+          <button class="btn" id="saveSettings" type="button">Save</button>
+        </div>
+        <div class="exercise-list" id="exerciseList"></div>
+        <p class="tiny">Hold is the active rep time. Rest is the break after each rep. The final rep moves straight to the next exercise.</p>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const defaultExercises = [
+      { name: "Exercise 1", reps: 10, hold: 10, rest: 5 },
+      { name: "Exercise 2", reps: 10, hold: 10, rest: 5 },
+      { name: "Exercise 3", reps: 10, hold: 10, rest: 5 },
+      { name: "Exercise 4", reps: 10, hold: 10, rest: 5 },
+      { name: "Exercise 5", reps: 10, hold: 10, rest: 5 },
+      { name: "Exercise 6", reps: 10, hold: 10, rest: 5 }
+    ];
+
+    const storageKey = "physioTimerExercises";
+    const state = {
+      exercises: loadExercises(),
+      exerciseIndex: 0,
+      repIndex: 0,
+      phase: "hold",
+      running: false,
+      remaining: 10,
+      phaseLength: 10,
+      tickId: null,
+      lastTick: null,
+      completed: false
+    };
+
+    const els = {
+      body: document.body,
+      stageLabel: document.getElementById("stageLabel"),
+      exerciseName: document.getElementById("exerciseName"),
+      stepText: document.getElementById("stepText"),
+      timeLeft: document.getElementById("timeLeft"),
+      clock: document.getElementById("clock"),
+      statusLine: document.getElementById("statusLine"),
+      startPause: document.getElementById("startPause"),
+      skipStep: document.getElementById("skipStep"),
+      restart: document.getElementById("restart"),
+      resetAll: document.getElementById("resetAll"),
+      exerciseList: document.getElementById("exerciseList"),
+      progressGrid: document.getElementById("progressGrid"),
+      saveSettings: document.getElementById("saveSettings"),
+      settingsPanel: document.getElementById("settingsPanel"),
+      toggleSettings: document.getElementById("toggleSettings")
+    };
+
+    function loadExercises() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (Array.isArray(saved) && saved.length) {
+          return saved.slice(0, 6).map((item, index) => normalizeExercise(item, index));
+        }
+      } catch (error) {
+        localStorage.removeItem(storageKey);
+      }
+      return defaultExercises;
+    }
+
+    function normalizeExercise(item, index) {
+      return {
+        name: String(item.name || `Exercise ${index + 1}`).trim() || `Exercise ${index + 1}`,
+        reps: clampNumber(item.reps, 1, 50, 10),
+        hold: clampNumber(item.hold, 1, 600, 10),
+        rest: clampNumber(item.rest, 0, 600, 5)
+      };
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return fallback;
+      return Math.min(max, Math.max(min, Math.round(number)));
+    }
+
+    function currentExercise() {
+      return state.exercises[state.exerciseIndex];
+    }
+
+    function resetSession() {
+      stopTimer();
+      state.exerciseIndex = 0;
+      state.repIndex = 0;
+      state.phase = "hold";
+      state.completed = false;
+      syncPhaseTime();
+      render();
+    }
+
+    function syncPhaseTime() {
+      const exercise = currentExercise();
+      state.phaseLength = state.phase === "hold" ? exercise.hold : exercise.rest;
+      state.remaining = state.phaseLength;
+    }
+
+    function startTimer() {
+      if (state.completed) resetSession();
+      unlockAudio();
+      state.running = true;
+      state.lastTick = performance.now();
+      state.tickId = requestAnimationFrame(tick);
+      render();
+    }
+
+    function stopTimer() {
+      state.running = false;
+      state.lastTick = null;
+      if (state.tickId) cancelAnimationFrame(state.tickId);
+      state.tickId = null;
+    }
+
+    function tick(now) {
+      if (!state.running) return;
+      const elapsed = (now - state.lastTick) / 1000;
+      state.lastTick = now;
+      state.remaining -= elapsed;
+
+      if (state.remaining <= 0) {
+        beep(state.phase === "hold" ? 740 : 520);
+        advanceStep();
+      }
+
+      render();
+      state.tickId = requestAnimationFrame(tick);
+    }
+
+    function advanceStep() {
+      const exercise = currentExercise();
+
+      if (state.phase === "hold" && state.repIndex < exercise.reps - 1 && exercise.rest > 0) {
+        state.phase = "rest";
+        syncPhaseTime();
+        return;
+      }
+
+      if (state.phase === "rest") {
+        state.phase = "hold";
+        state.repIndex += 1;
+        syncPhaseTime();
+        return;
+      }
+
+      if (state.repIndex < exercise.reps - 1) {
+        state.repIndex += 1;
+        state.phase = "hold";
+        syncPhaseTime();
+        return;
+      }
+
+      if (state.exerciseIndex < state.exercises.length - 1) {
+        state.exerciseIndex += 1;
+        state.repIndex = 0;
+        state.phase = "hold";
+        syncPhaseTime();
+        return;
+      }
+
+      stopTimer();
+      state.completed = true;
+      state.remaining = 0;
+    }
+
+    function render() {
+      const exercise = currentExercise();
+      const seconds = Math.max(0, Math.ceil(state.remaining));
+      const progress = state.phaseLength ? 100 - ((state.remaining / state.phaseLength) * 100) : 100;
+
+      els.body.classList.toggle("resting", state.phase === "rest");
+      els.stageLabel.textContent = state.completed ? "Complete" : state.phase === "rest" ? "Rest" : state.running ? "Hold" : "Ready";
+      els.exerciseName.textContent = state.completed ? "All done" : exercise.name;
+      els.stepText.textContent = getStepText(exercise);
+      els.timeLeft.textContent = seconds;
+      els.clock.style.setProperty("--progress", Math.min(100, Math.max(0, progress)).toFixed(2));
+      els.statusLine.textContent = state.completed
+        ? "Session complete"
+        : `Exercise ${state.exerciseIndex + 1} of ${state.exercises.length} · Rep ${state.repIndex + 1} of ${exercise.reps}`;
+      els.startPause.textContent = state.running ? "Pause" : state.completed ? "Start Again" : "Start";
+      renderProgress();
+    }
+
+    function getStepText(exercise) {
+      if (state.completed) return "Great work. The full physiotherapy set is finished.";
+      if (state.phase === "rest") return `Rest before rep ${state.repIndex + 2}.`;
+      if (!state.running) return "Press start when she is ready.";
+      return `Hold for rep ${state.repIndex + 1}.`;
+    }
+
+    function renderProgress() {
+      els.progressGrid.innerHTML = "";
+      state.exercises.forEach((exercise, index) => {
+        const item = document.createElement("div");
+        item.className = "progress-item";
+        if (index < state.exerciseIndex || state.completed) item.classList.add("done");
+        if (index === state.exerciseIndex && !state.completed) item.classList.add("current");
+
+        const repsDone = index < state.exerciseIndex || state.completed
+          ? exercise.reps
+          : index === state.exerciseIndex
+            ? state.repIndex + (state.phase === "rest" ? 1 : 0)
+            : 0;
+
+        item.innerHTML = `<strong>${escapeHtml(exercise.name)}</strong><span>${repsDone}/${exercise.reps} reps</span>`;
+        els.progressGrid.appendChild(item);
+      });
+    }
+
+    function renderSettings() {
+      els.exerciseList.innerHTML = "";
+      state.exercises.forEach((exercise, index) => {
+        const card = document.createElement("div");
+        card.className = "exercise-card";
+        card.innerHTML = `
+          <div class="field-grid">
+            <label>Name
+              <input data-index="${index}" data-field="name" value="${escapeHtml(exercise.name)}">
+            </label>
+            <label>Reps
+              <input data-index="${index}" data-field="reps" type="number" min="1" max="50" value="${exercise.reps}">
+            </label>
+            <label>Hold
+              <input data-index="${index}" data-field="hold" type="number" min="1" max="600" value="${exercise.hold}">
+            </label>
+            <label>Rest
+              <input data-index="${index}" data-field="rest" type="number" min="0" max="600" value="${exercise.rest}">
+            </label>
+          </div>
+        `;
+        els.exerciseList.appendChild(card);
+      });
+    }
+
+    function saveSettings() {
+      const next = state.exercises.map((exercise) => ({ ...exercise }));
+      els.exerciseList.querySelectorAll("input").forEach((input) => {
+        const index = Number(input.dataset.index);
+        const field = input.dataset.field;
+        next[index][field] = field === "name" ? input.value : Number(input.value);
+      });
+
+      state.exercises = next.map((exercise, index) => normalizeExercise(exercise, index));
+      localStorage.setItem(storageKey, JSON.stringify(state.exercises));
+      renderSettings();
+      resetSession();
+    }
+
+    function resetDefaults() {
+      localStorage.removeItem(storageKey);
+      state.exercises = defaultExercises.map((exercise) => ({ ...exercise }));
+      renderSettings();
+      resetSession();
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let audioContext;
+
+    function unlockAudio() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioContext.state === "suspended") audioContext.resume();
+    }
+
+    function beep(frequency) {
+      if (!audioContext) return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      oscillator.frequency.value = frequency;
+      oscillator.type = "sine";
+      gain.gain.setValueAtTime(0.001, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.14, audioContext.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.18);
+
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.2);
+    }
+
+    els.startPause.addEventListener("click", () => {
+      state.running ? stopTimer() : startTimer();
+      render();
+    });
+
+    els.skipStep.addEventListener("click", () => {
+      if (state.completed) return;
+      advanceStep();
+      render();
+    });
+
+    els.restart.addEventListener("click", resetSession);
+    els.saveSettings.addEventListener("click", saveSettings);
+    els.resetAll.addEventListener("click", resetDefaults);
+    els.toggleSettings.addEventListener("click", () => {
+      els.settingsPanel.classList.toggle("hidden");
+    });
+
+    syncPhaseTime();
+    renderSettings();
+    render();
+  </script>
+</body>
+</html>
